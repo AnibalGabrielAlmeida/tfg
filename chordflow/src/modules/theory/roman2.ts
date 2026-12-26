@@ -52,6 +52,17 @@ export type RomanDegree =
   // Dominantes secundarios
   | "V/ii" | "V/iii" | "V/IV" | "V/V" | "V/vi";
 
+/** Todos los grados que el motor sabe construir. */
+export const ROMAN_DEGREES: readonly RomanDegree[] = [
+  "I", "ii", "iii", "IV", "V", "vi", "vii°",
+  "bIII", "iv", "bVI", "bVII",
+  "V/ii", "V/iii", "V/IV", "V/V", "V/vi",
+];
+
+export function isRomanDegree(d: string): d is RomanDegree {
+  return ROMAN_DEGREES.includes(d as RomanDegree);
+}
+
 // Escala mayor en semitonos desde la tónica
 // Grados: I, ii, iii, IV, V, vi, vii°
 const MAJOR_SCALE: number[] = [0, 2, 4, 5, 7, 9, 11];

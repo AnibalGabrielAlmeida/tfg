@@ -22,23 +22,10 @@ import {
   romanToMidiTriad,
   midiToNoteName,
   isTonalKey as isValidTonalKey,
+  isRomanDegree as isValidRomanDegree,
   type TonalKey,
   type RomanDegree,
 } from "./roman2";
-
-/**
- * Conjunto de grados soportados por el motor PRO.
- * Debe mantenerse consistente con RomanDegree en roman2.
- */
-const ROMAN_DEGREES: RomanDegree[] = [
-  "I","ii","iii","IV","V","vi","vii°",
-  "bIII","iv","bVI","bVII",
-  "V/ii","V/iii","V/IV","V/V","V/vi",
-];
-
-function isValidRomanDegree(d: string): d is RomanDegree {
-  return ROMAN_DEGREES.includes(d as RomanDegree);
-}
 
 /**
  * Devuelve las notas de la triada asociada a un grado dado en una

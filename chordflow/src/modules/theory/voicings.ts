@@ -116,9 +116,12 @@ export function smoothVoiceLeading(
   const prevParsed = sortByPitch(prev);
   const nextParsed = nextRaw.map(parseNote);
 
-  // Centro promedio del acorde anterior
-  const avgPrev =
-    prevParsed.reduce((sum, n) => sum + n.midi, 0) / prevParsed.length;
+  // Centro promedio del acorde anterior, acotado a un registro medio: sin
+  // límite, una progresión larga deriva hasta cruzarse con el bajo.
+  const avgPrev = Math.min(
+    72,
+    Math.max(58, prevParsed.reduce((sum, n) => sum + n.midi, 0) / prevParsed.length)
+  );
 
   // Para cada nota del siguiente acorde se busca la octava más cercana
   const voiced = nextParsed.map((n) => {
@@ -139,6 +142,21 @@ export function smoothVoiceLeading(
 
   const reSorted = voiced.sort((a, b) => a.midi - b.midi);
   return reSorted.map((n) => toNote(n.pc, n.midi));
+}
+
+/** Nota más grave que puede tocar el bajo (E2). */
+const BASS_FLOOR = 40;
+
+/**
+ * Fundamental del acorde en el registro del bajo (E2–D#3). Los voicings
+ * pueden dejar abajo la tercera o la quinta; con esta nota el oído recibe
+ * siempre la fundamental.
+ *
+ * @param rawNotes Triada en posición fundamental, como la entrega el motor.
+ */
+export function rootBass(rawNotes: string[]): string {
+  const { pc, midi } = parseNote(rawNotes[0]);
+  return toNote(pc, BASS_FLOOR + ((midi - BASS_FLOOR) % 12));
 }
 
 /**
