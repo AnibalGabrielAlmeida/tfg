@@ -1,72 +1,30 @@
 // --------------------------------------------------
-// Plataforma Web Interactiva Para La Creación y Exploración De Progresiones Armónicas
-// Módulo: Clasificación funcional en modo mayor (T/S/D)
+// Módulo: función tonal de cada grado
 // --------------------------------------------------
-// Esta función asigna una función tonal básica (Tónica / Subdominante /
-// Dominante) a un grado recibido en formato de notación romana.
-//
-// Está pensada como una heurística práctica para análisis funcional en
-// modo mayor. No busca cubrir exhaustivamente todos los casos del jazz
-// moderno, sino ofrecer una clasificación estable y coherente para el
-// motor de recomendaciones y las explicaciones educativas.
-//
-// Criterios generales:
-// - Dominantes fuertes: V, V7, V/ii, V/V, vii°, etc.
-// - Subdominantes: ii, IV, iv, acordes modales cercanos (♭VI, ♭VII),
-//   y grados que cumplan función de predominante.
-// - Tonales: I, vi, iii y sus variantes más comunes.
-// - Casos no estándar: reglas suaves y fallback orientado a evitar
-//   clasificar todo como tónica.
+// Clasifica un grado como Tónica (T), Subdominante (S) o Dominante (D). La
+// usan los colores del editor, las explicaciones y el motor de sugerencias.
+// Es una heurística: mira el numeral y el modo, no el contexto.
 // --------------------------------------------------
 
-export function functionalRoleMajor(degree: string): "T" | "S" | "D" {
+import type { Scale } from "./chord";
+
+export type FunctionalRole = "T" | "S" | "D";
+
+const TONIC: Record<Scale, string[]> = {
+  major: ["I", "iii", "vi"],
+  minor: ["i", "I", "bIII"],
+};
+
+export function functionalRole(degree: string, scale: Scale = "major"): FunctionalRole {
   const base = degree.trim();
+  if (base.includes("/")) return "D"; // dominantes secundarios
 
-  // El mediante y sus variantes (iii, iii7...) empiezan por "ii", de modo
-  // que las reglas de subdominante los capturarían por prefijo. Se detecta
-  // aparte para que conserven su función de tónica.
-  const isMediant = base.startsWith("iii");
+  const numeral = base.match(/^[b#]?(?:[IV]+|[iv]+)/)?.[0] ?? "";
+  if (["V", "v", "vii"].includes(numeral)) return "D";
+  if (base.startsWith("bII7")) return "D"; // sustituto tritonal
+  if (TONIC[scale].includes(numeral)) return "T";
 
-  // Dominante claro (incluye dominantes secundarios y vii°)
-  if (
-    base === "V" ||
-    base.startsWith("V/") ||
-    base.startsWith("V7/") ||
-    base.startsWith("V7") ||
-    base.startsWith("vii°") ||
-    base.startsWith("vii°/")
-  ) {
-    return "D";
-  }
-
-  // Subdominante típico y colores relacionados
-  if (
-    (!isMediant && base.startsWith("ii")) ||
-    base === "IV" ||
-    base === "iv" ||
-    base === "bVII" ||
-    base === "bVI"
-  ) {
-    return "S";
-  }
-
-  // Función de tónica (I, vi, iii y variantes frecuentes)
-  if (
-    base === "I" ||
-    base === "Imaj7" ||
-    base === "I6" ||
-    base === "vi" ||
-    isMediant
-  ) {
-    return "T";
-  }
-
-  // Heurísticas suaves para casos no estándar
-  if (base.includes("V/")) return "D";      // cualquier dominante secundario
-  if (base.startsWith("b")) return "S";     // acordes prestados comunes
-  if (!isMediant && base.includes("ii")) return "S"; // variaciones de ii
-
-  // Fallback seguro: clasificar como subdominante mantiene un
-  // comportamiento armónico más estable que forzar tónica.
+  // Predominantes y prestados. También lo desconocido: es más estable que
+  // suponer tónica.
   return "S";
 }

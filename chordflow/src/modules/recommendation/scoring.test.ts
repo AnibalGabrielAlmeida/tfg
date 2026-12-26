@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from "vitest";
 import { getScoredSuggestions } from "./scoring";
-import { MAJOR_KEYS } from "../theory/roman2";
+import { MAJOR_KEYS } from "../theory/chord";
 
 describe("getScoredSuggestions — fórmula del score", () => {
   it("suma Markov y Berklee y resta el costo de voice leading", () => {

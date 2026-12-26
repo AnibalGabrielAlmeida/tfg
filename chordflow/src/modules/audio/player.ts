@@ -19,8 +19,8 @@
 
 import * as Tone from "tone";
 import type { ChordBlock } from "../progression/types";
-import { chordNotesFromDegree } from "../theory/roman";
-import { applyVoicing, rootBass, smoothVoiceLeading } from "../theory/voicings";
+import { chordNotesFromDegree } from "../theory/chord";
+import { applyVoicing, bassNote, smoothVoiceLeading } from "../theory/voicings";
 import { createEPInstrument } from "./fxChain";
 import { getNextDownbeatSwap } from "./downbeat";
 
@@ -169,7 +169,7 @@ export async function scheduleProgression(
 }
 
 /**
- * Toca un acorde: fundamental en el bajo y, arriba, drop-2 si es el primero
+ * Toca un acorde: su bajo y, arriba, drop-2 si es el primero
  * o el voicing más cercano al anterior en los siguientes.
  */
 function triggerChord(
@@ -180,12 +180,15 @@ function triggerChord(
   time: number
 ) {
   const rawNotes = chordNotesFromDegree(key, degree);
+  const bass = bassNote(key, degree);
+  if (!bass) return; // grado desconocido: suena como silencio
+
   const voiced = lastVoicing
     ? smoothVoiceLeading(lastVoicing, rawNotes)
     : applyVoicing(rawNotes, "drop2");
 
   synth.triggerAttackRelease(
-    [rootBass(rawNotes), ...voiced],
+    [bass, ...voiced],
     Tone.Ticks(durTicks).toSeconds(),
     humanizeTime(time),
     humanizeVelocity()
@@ -305,19 +308,16 @@ export async function rescheduleAtNextDownbeat(
   }, Tone.Ticks(swapTick));
 }
 
-/** Cadencia que fija la tonalidad en el oído antes de un ejercicio. */
-const CADENCE = ["I", "IV", "V", "I"];
-
 /**
  * Toca una progresión una sola vez, sin loop, y se detiene al terminar.
- * Con withCadence suena antes una cadencia de un compás y un compás de
- * silencio; esos acordes no se informan como bloque activo.
+ * Si se pasa una cadencia, suena antes (un beat por acorde) seguida de un
+ * compás de silencio; esos acordes no se informan como bloque activo.
  */
 export async function playOnce(
   blocks: ChordBlock[],
   bpm: number,
   key: string,
-  withCadence = false
+  cadence: string[] = []
 ) {
   stop();
   const request = playOnceRequest;
@@ -345,8 +345,8 @@ export async function playOnce(
     cursorTicks += durTicks;
   };
 
-  if (withCadence) {
-    CADENCE.forEach((degree) => add(degree, 1, null));
+  if (cadence.length) {
+    cadence.forEach((degree) => add(degree, 1, null));
     cursorTicks += 4 * ppq;
   }
   blocks.forEach((b) => add(b.degree, b.durationBeats, b.id));

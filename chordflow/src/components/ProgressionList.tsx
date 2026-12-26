@@ -23,12 +23,20 @@ import {
 } from "@dnd-kit/sortable";
 import type { DragEndEvent } from "@dnd-kit/core";
 import type { ChordBlock } from "../modules/progression/types";
-import { functionalRoleMajor } from "../modules/theory/functions";
+import type { Scale } from "../modules/theory/chord";
+import { functionalRole } from "../modules/theory/functions";
 import ProgressionItem from "./ProgressionItem";
 
 export type ProgressionListProps = {
   /** Lista de bloques de acordes que conforman la progresión actual */
   progression: ChordBlock[];
+
+  /** Tonalidad y modo, para nombrar y clasificar cada acorde */
+  keyName: string;
+  scale: Scale;
+
+  /** Callback para cambiar el acorde de un bloque (por ejemplo, su inversión) */
+  onChangeDegree: (id: string, degree: string) => void;
 
   /** Identificador del bloque actualmente activo (por ejemplo, en reproducción) */
   activeBlockId?: string | null;
@@ -51,6 +59,9 @@ export type ProgressionListProps = {
 
 export default function ProgressionList({
   progression,
+  keyName,
+  scale,
+  onChangeDegree,
   activeBlockId,
   onReorder,
   onChangeDuration,
@@ -86,7 +97,7 @@ export default function ProgressionList({
       >
         <ul className="progression-list">
           {progression.map((block, index) => {
-            const role = functionalRoleMajor(block.degree);
+            const role = functionalRole(block.degree, scale);
             const barIndex = index; // El compás puede interpretarse como índice + 1 en la capa de presentación
 
             return (
@@ -97,6 +108,9 @@ export default function ProgressionList({
                 }}
                 block={block}
                 role={role}
+                keyName={keyName}
+                scale={scale}
+                onChangeDegree={onChangeDegree}
                 barIndex={barIndex}
                 beatInBar={0}
                 isActive={block.id === activeBlockId}

@@ -15,6 +15,8 @@
 // convierte internamente a número MIDI para poder comparar alturas.
 // --------------------------------------------------
 
+import { chordNotesFromDegree, getInversion } from "./chord";
+
 /** Modos de voicing disponibles (extensible a futuro). */
 export type VoicingMode = "closed" | "drop2";
 
@@ -148,14 +150,14 @@ export function smoothVoiceLeading(
 const BASS_FLOOR = 40;
 
 /**
- * Fundamental del acorde en el registro del bajo (E2–D#3). Los voicings
- * pueden dejar abajo la tercera o la quinta; con esta nota el oído recibe
- * siempre la fundamental.
- *
- * @param rawNotes Triada en posición fundamental, como la entrega el motor.
+ * Nota del bajo (entre E2 y D#3): la fundamental, o la nota que pida la
+ * inversión. Los voicings de arriba pueden dejar abajo cualquier otra; con
+ * esta el oído recibe siempre el bajo correcto. Null si el grado no es válido.
  */
-export function rootBass(rawNotes: string[]): string {
-  const { pc, midi } = parseNote(rawNotes[0]);
+export function bassNote(key: string, degree: string): string | null {
+  const note = chordNotesFromDegree(key, degree)[getInversion(degree)];
+  if (!note) return null;
+  const { pc, midi } = parseNote(note);
   return toNote(pc, BASS_FLOOR + ((midi - BASS_FLOOR) % 12));
 }
 

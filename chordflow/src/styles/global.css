@@ -515,6 +515,11 @@ body {
   line-height: 1.1;
 }
 
+.progression-name {
+  font-size: 13px;
+  color: var(--color-text-soft);
+}
+
 .progression-role {
   font-size: 12px;
   opacity: 0.85;
@@ -540,7 +545,10 @@ body {
 /* Acciones (borrar) */
 .progression-actions {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  align-items: stretch;
 }
 
 /* Colores por rol (T / S / D) */
@@ -1078,6 +1086,11 @@ body {
   border: 1px solid var(--color-border);
   background: var(--color-panel-soft);
   color: var(--color-text);
+  font-size: 13px;
+}
+
+.chord-pool-sevenths {
+  margin-left: 12px;
   font-size: 13px;
 }
 

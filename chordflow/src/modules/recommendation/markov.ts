@@ -21,7 +21,8 @@
 // - Penalización de bucles triviales y repeticiones excesivas.
 // --------------------------------------------------
 
-import { functionalRoleMajor } from "../theory/functions";
+import { functionalRole } from "../theory/functions";
+import type { Scale } from "../theory/chord";
 
 export type MarkovRow = Record<string, number>;
 type MarkovMatrix = Record<string, MarkovRow>;
@@ -79,6 +80,30 @@ const MARKOV_NEO: MarkovMatrix = {
   "V/vi":  { vi: 4, IV: 1, I: 1 },
 };
 
+// --------------------------------------------------
+// Matriz Markov para tonalidades menores
+// --------------------------------------------------
+// Una sola para los dos estilos: mezcla el V de la menor armónica con los
+// movimientos de la menor natural (bVI – bVII – i).
+const MARKOV_MINOR: MarkovMatrix = {
+  i:      { iv: 3, bVI: 3, bVII: 2, V: 2, "ii°": 1, bIII: 1 },
+  "ii°":  { V: 4, i: 1, "vii°": 1 },
+  bIII:   { bVI: 3, iv: 2, bVII: 2, i: 1 },
+  iv:     { V: 3, i: 2, bVII: 2, "ii°": 1 },
+  v:      { i: 3, bVI: 2, iv: 1 },
+  V:      { i: 4, bVI: 2, iv: 1 },
+  bVI:    { bVII: 3, V: 2, iv: 2, bIII: 2, "ii°": 1 },
+  bVII:   { i: 3, bIII: 3, bVI: 2, iv: 1 },
+  "vii°": { i: 4, V: 2 },
+
+  // Dominantes secundarios
+  "V/bIII": { bIII: 4, i: 1 },
+  "V/iv":   { iv: 4, i: 1 },
+  "V/V":    { V: 4, i: 1 },
+  "V/bVI":  { bVI: 4, i: 1 },
+  "V/bVII": { bVII: 4, i: 1 },
+};
+
 // Estilos disponibles para el motor
 export type Style = "Pop" | "Neo";
 
@@ -100,13 +125,19 @@ const FALLBACK_BY_ROLE: Record<Style, Record<"T" | "S" | "D", string[]>> = {
   },
 };
 
+const FALLBACK_MINOR: Record<"T" | "S" | "D", string[]> = {
+  T: ["iv", "bVI", "V", "bVII"],
+  S: ["V", "i", "bVII"],
+  D: ["i", "bVI", "iv"],
+};
+
 /**
  * Obtiene de manera segura la función tonal de un grado (T/S/D).
  * Si ocurre algún error, se asume Tónica por defecto.
  */
-function getRoleSafe(degree: string): "T" | "S" | "D" {
+function getRoleSafe(degree: string, scale: Scale): "T" | "S" | "D" {
   try {
-    return functionalRoleMajor(degree);
+    return functionalRole(degree, scale);
   } catch {
     return "T";
   }
@@ -116,9 +147,9 @@ function getRoleSafe(degree: string): "T" | "S" | "D" {
  * Construye una fila de fallback en función del estilo y
  * de la función tonal del grado actual.
  */
-function buildFallbackRow(style: Style, current: string): MarkovRow {
-  const role = getRoleSafe(current);
-  const list = FALLBACK_BY_ROLE[style][role];
+function buildFallbackRow(style: Style, current: string, scale: Scale): MarkovRow {
+  const role = getRoleSafe(current, scale);
+  const list = scale === "minor" ? FALLBACK_MINOR[role] : FALLBACK_BY_ROLE[style][role];
   const row: MarkovRow = {};
   const baseWeight = list.length;
   list.forEach((deg, idx) => {
@@ -146,13 +177,14 @@ export function getSecondaryResolution(current: string): string | null {
  *   agregando o incrementando el peso de la resolución con el valor
  *   más alto de la fila.
  */
-function getBaseRow(style: Style, current: string): MarkovRow {
-  const matrix = style === "Neo" ? MARKOV_NEO : MARKOV_POP;
+function getBaseRow(style: Style, current: string, scale: Scale): MarkovRow {
+  const matrix =
+    scale === "minor" ? MARKOV_MINOR : style === "Neo" ? MARKOV_NEO : MARKOV_POP;
   const explicit = matrix[current];
 
   // Sin fila explícita: utilizar fallback por rol
   if (!explicit || Object.keys(explicit).length === 0) {
-    return buildFallbackRow(style, current);
+    return buildFallbackRow(style, current, scale);
   }
 
   // Se devuelve siempre una copia: la matriz es estado compartido del
@@ -246,15 +278,16 @@ export function applyPenalties(row: MarkovRow, history: string[]): MarkovRow {
 export function getBlendedMarkovRow(
   style: Style,
   current: string,
-  alpha: number = style === "Pop" ? 1 : 0
+  alpha: number = style === "Pop" ? 1 : 0,
+  scale: Scale = "major"
 ): MarkovRow {
   // Extremos: se evita la mezcla para no arrastrar grados con peso 0
   // procedentes de la matriz que no interviene.
-  if (alpha >= 0.999) return getBaseRow("Pop", current);
-  if (alpha <= 0.001) return getBaseRow("Neo", current);
+  if (alpha >= 0.999) return getBaseRow("Pop", current, scale);
+  if (alpha <= 0.001) return getBaseRow("Neo", current, scale);
 
-  const popRow = getBaseRow("Pop", current);
-  const neoRow = getBaseRow("Neo", current);
+  const popRow = getBaseRow("Pop", current, scale);
+  const neoRow = getBaseRow("Neo", current, scale);
 
   const result: MarkovRow = {};
   const degrees = new Set([...Object.keys(popRow), ...Object.keys(neoRow)]);

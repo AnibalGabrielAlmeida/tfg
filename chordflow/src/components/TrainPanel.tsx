@@ -9,9 +9,10 @@
 import { useEffect, useState } from "react";
 import { playOnce, stop } from "../modules/audio/player";
 import type { ChordBlock } from "../modules/progression/types";
-import { functionalRoleMajor } from "../modules/theory/functions";
-import { degreeToChordName, type RomanDegree } from "../modules/theory/roman2";
+import { functionalRole } from "../modules/theory/functions";
+import { degreeToChordName, formatDegree, type RomanDegree } from "../modules/theory/chord";
 import {
+  CADENCE,
   HASH_PREFIX,
   LEVELS,
   decodeExercise,
@@ -53,14 +54,14 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
 
   useEffect(() => stop, []);
 
-  const { key, bpm, blocks } = exercise;
+  const { key, scale, bpm, blocks } = exercise;
   const options = shared ? optionsFor(exercise) : LEVELS[level].degrees;
   const complete = answer.every((d) => d !== null);
   const results = checked
     ? blocks.map((b, i) => ({
         given: answer[i]!,
         expected: b.degree,
-        verdict: judge(answer[i]!, b.degree),
+        verdict: judge(answer[i]!, b.degree, scale),
       }))
     : [];
   const hits = results.filter((r) => r.verdict === "ok").length;
@@ -68,7 +69,7 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
 
   function listen(toPlay: ChordBlock[], withCadence = false) {
     setAudioError(false);
-    playOnce(toPlay, bpm, key, withCadence).catch(() => setAudioError(true));
+    playOnce(toPlay, bpm, key, withCadence ? CADENCE[scale] : []).catch(() => setAudioError(true));
   }
 
   function startNew(nextLevel: number) {
@@ -121,11 +122,11 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
             </select>
           </label>
         )}
-        <span className="text-soft">Tonalidad: {key} mayor</span>
+        <span className="text-soft">Tonalidad: {key} {scale === "minor" ? "menor" : "mayor"}</span>
       </div>
 
       <p className="train-help">
-        Primero suena una cadencia (I–IV–V–I) para ubicar la tonalidad y después la
+        Primero suena una cadencia ({CADENCE[scale].join("–")}) para ubicar la tonalidad y después la
         progresión. Reconstruila eligiendo un acorde para cada casillero.
       </p>
 
@@ -159,12 +160,12 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
                   activeBlockId === b.id ? "train-slot--active" : "",
                   verdict ? `train-slot--${verdict}` : "",
                 ].join(" ")}
-                aria-label={`Acorde ${i + 1}: ${degree ?? "sin responder"}`}
+                aria-label={`Acorde ${i + 1}: ${degree ? formatDegree(degree) : "sin responder"}`}
                 aria-pressed={!checked && i === selected}
                 disabled={checked}
                 onClick={() => setSelected(i)}
               >
-                <strong>{degree ?? "?"}</strong>
+                <strong>{degree ? formatDegree(degree) : "?"}</strong>
                 <span>{verdict ? VERDICT_LABEL[verdict] : `Acorde ${i + 1}`}</span>
               </button>
             </li>
@@ -179,10 +180,10 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
               <button
                 key={d}
                 type="button"
-                className={`chip chord-pool-chip role-${functionalRoleMajor(d)}`}
+                className={`chip chord-pool-chip role-${functionalRole(d, scale)}`}
                 onClick={() => place(d)}
               >
-                <strong>{d}</strong>
+                <strong>{formatDegree(d)}</strong>
                 <span className="text-soft">{degreeToChordName(key, d)}</span>
               </button>
             ))}
@@ -210,7 +211,7 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
               verdict === "ok" ? null : (
                 <li key={blocks[i].id} className="card">
                   <p>
-                    <strong>Acorde {i + 1}.</strong> {explainMistake(key, given, expected)}
+                    <strong>Acorde {i + 1}.</strong> {explainMistake(key, given, expected, scale)}
                   </p>
                   <button
                     type="button"
@@ -222,7 +223,7 @@ export default function TrainPanel({ activeBlockId, onOpenInEditor }: Props) {
                       ])
                     }
                   >
-                    ▶ Comparar: {given} y después {expected}
+                    ▶ Comparar: {formatDegree(given)} y después {formatDegree(expected)}
                   </button>
                 </li>
               )

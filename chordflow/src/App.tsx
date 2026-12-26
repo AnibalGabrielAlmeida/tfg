@@ -42,10 +42,9 @@ import {
 } from "./modules/training/exercise";
 import ChordPool from "./components/ChordPool";
 import { api } from "./api/client";
-import { MAJOR_KEYS } from "./modules/theory/roman2";
+import { KEYS, type Scale, type TonalKey } from "./modules/theory/chord";
 
-// Tonalidades y estilos disponibles en el prototipo
-const KEYS = MAJOR_KEYS;
+// Estilos disponibles en el prototipo
 const STYLES = ["Pop", "Neo"] as const;
 
 // -----------------------------
@@ -62,7 +61,8 @@ function App() {
   const [copied, setCopied] = useState(false);
 
   // Controles globales de la sesión
-  const [key, setKey] = useState<(typeof KEYS)[number]>("C");
+  const [key, setKey] = useState<TonalKey>("C");
+  const [scale, setScale] = useState<Scale>("major");
   const [bpm, setBpm] = useState(100);
   const [style, setStyle] = useState<(typeof STYLES)[number]>("Pop");
   const [title, setTitle] = useState("Mi progresión");
@@ -76,6 +76,7 @@ function App() {
     suggestionBaseDegree,
     suggestionHistory,
     updateBlockDuration,
+    updateBlockDegree,
     duplicateBlock,
     deleteBlock,
     handleReorder,
@@ -115,6 +116,7 @@ function App() {
       title: title.trim() || "Sin título",
       bpm,
       key,
+      scale,
       style,
       progression,
     });
@@ -128,12 +130,14 @@ function App() {
     title: string;
     bpm: number;
     key: string;
+    scale?: Scale;
     style: string;
     progression: ChordBlock[];
   }) {
     setTitle(preset.title);
     setBpm(preset.bpm);
     setKey(preset.key as typeof key);
+    setScale(preset.scale ?? "major");
     setStyle(preset.style as typeof style);
     setFromPreset(preset.progression);
   }
@@ -145,6 +149,7 @@ function App() {
   function loadPresetAndMaybePlay(p: ReturnType<typeof getPopPreset>) {
     setBpm(p.bpm);
     setKey(p.key as typeof key);
+    setScale("major");
     setStyle(p.style as typeof style);
     setFromPreset(p.progression);
 
@@ -154,6 +159,12 @@ function App() {
     } else {
       playFromState(p.progression, p.bpm, p.key);
     }
+  }
+
+  /** Cambia de modo conservando la tónica, con la grafía propia de ese modo. */
+  function changeScale(next: Scale) {
+    setKey(KEYS[next][KEYS[scale].indexOf(key)] ?? key);
+    setScale(next);
   }
 
   function changeMode(next: typeof mode) {
@@ -173,12 +184,12 @@ function App() {
   }, [stopPlayback]);
 
   // El enlace mostrado deja de valer en cuanto cambia la progresión
-  useEffect(() => setShareUrl(""), [progression, bpm, key]);
+  useEffect(() => setShareUrl(""), [progression, bpm, key, scale]);
 
   /** Genera el enlace del ejercicio y lo copia; si no se puede, queda a la vista. */
   async function handleShare() {
     const { origin, pathname } = window.location;
-    const url = origin + pathname + encodeExercise({ key, bpm, blocks: progression });
+    const url = origin + pathname + encodeExercise({ key, scale, bpm, blocks: progression });
     setShareUrl(url);
     try {
       await navigator.clipboard.writeText(url);
@@ -189,7 +200,8 @@ function App() {
   }
 
   function handleOpenInEditor(exercise: Exercise) {
-    setKey(exercise.key as typeof key);
+    setKey(exercise.key);
+    setScale(exercise.scale);
     setBpm(exercise.bpm);
     setFromPreset(exercise.blocks);
     changeMode("create");
@@ -281,7 +293,7 @@ useEffect(() => {
   // -----------------
   return (
     <main className="app-root">
-      <nav className="mode-nav" aria-label="Modo">
+      <nav className="mode-nav" aria-label="Sección">
         {(["create", "train"] as const).map((m) => (
           <button
             key={m}
@@ -307,8 +319,10 @@ useEffect(() => {
       <header className="app-header">
         <Toolbar
           keyValue={key}
-          keys={KEYS}
-          onChangeKey={(k) => setKey(k as (typeof KEYS)[number])}
+          keys={KEYS[scale]}
+          onChangeKey={(k) => setKey(k as TonalKey)}
+          scale={scale}
+          onChangeScale={changeScale}
 
           bpm={bpm}
           onChangeBpm={setBpm}
@@ -341,6 +355,9 @@ useEffect(() => {
           <div className="progression-track">
             <ProgressionList
               progression={progression}
+              keyName={key}
+              scale={scale}
+              onChangeDegree={updateBlockDegree}
               activeBlockId={activeBlockId}
               onReorder={handleReorder}
               onChangeDuration={updateBlockDuration}
@@ -377,7 +394,7 @@ useEffect(() => {
           </div>
 
           {/* Banco de acordes organizado por sistemas teóricos */}
-          <ChordPool keyName={key} onInsert={handleInsertFromPool} />
+          <ChordPool keyName={key} scale={scale} onInsert={handleInsertFromPool} />
 
           {/* Leyenda funcional con tooltips T / S / D */}
           <section className="app-legend">
@@ -402,6 +419,7 @@ useEffect(() => {
           <SuggestionPanel
             style={style as Style}
             keyName={key}
+            scale={scale}
             currentDegree={suggestionBaseDegree}
             history={suggestionHistory}
             onApplySuggestion={applySuggestion}

@@ -21,7 +21,8 @@ import { useMemo, useState } from "react";
 import type { Style } from "../modules/recommendation/markov";
 import { getScoredSuggestions } from "../modules/recommendation/scoring";
 import { getFullSuggestionExplanation } from "../modules/recommendation/explanations";
-import { functionalRoleMajor } from "../modules/theory/functions";
+import { functionalRole } from "../modules/theory/functions";
+import { formatDegree, isSeventh, withSeventh, type Scale } from "../modules/theory/chord";
 import InfoTooltip from "./InfoTooltip";
 
 type Props = {
@@ -30,6 +31,9 @@ type Props = {
 
   /** Tonalidad actual (ej.: "C", "G", "F#") */
   keyName: string;
+
+  /** Modo de la tonalidad */
+  scale: Scale;
 
   /** Grado actual de la progresión (en notación romana) */
   currentDegree: string;
@@ -69,6 +73,7 @@ const ROLE_TENSION: Record<FunctionalRole, string> = {
 export default function SuggestionPanel({
   style,
   keyName,
+  scale,
   currentDegree,
   history,
   onApplySuggestion,
@@ -84,16 +89,20 @@ export default function SuggestionPanel({
       getScoredSuggestions({
         style,
         key: keyName,
+        scale,
         currentDegree,
         history,
         limit: 3,
-      }),
-    [style, keyName, currentDegree, history]
+      }).map((s) =>
+        // Si se está trabajando con séptimas, se sugieren séptimas
+        isSeventh(currentDegree) ? { ...s, degree: withSeventh(s.degree, scale) } : s
+      ),
+    [style, keyName, scale, currentDegree, history]
   );
 
-  const currentRole = functionalRoleMajor(currentDegree) as FunctionalRole;
+  const currentRole = functionalRole(currentDegree, scale) as FunctionalRole;
 
-  const titleLine = `Contexto: ${keyName} mayor · Grado actual: ${currentDegree}`;
+  const titleLine = `Contexto: ${keyName} ${scale === "minor" ? "menor" : "mayor"} · Grado actual: ${formatDegree(currentDegree)}`;
 
   const getRoleClass = (role: FunctionalRole) => {
     return `badge-role badge-role-${role}`;
@@ -146,11 +155,12 @@ export default function SuggestionPanel({
       {/* Lista de sugerencias generadas por el motor de recomendación */}
       <div className="suggestion-panel-list">
         {suggestions.map((sug) => {
-          const role = functionalRoleMajor(sug.degree) as FunctionalRole;
+          const role = functionalRole(sug.degree, scale) as FunctionalRole;
           const full = getFullSuggestionExplanation({
             style,
             fromDegree: currentDegree,
             toDegree: sug.degree,
+            scale,
           });
 
           return (
@@ -161,7 +171,7 @@ export default function SuggestionPanel({
               {/* Columna principal: grado, función, nivel de tensión y descripción */}
               <div className="suggestion-card-main">
                 <div className="suggestion-card-header-row">
-                  <span className="suggestion-degree">{sug.degree}</span>
+                  <span className="suggestion-degree">{formatDegree(sug.degree)}</span>
                   <span className={getRoleClass(role)}>{ROLE_LABEL[role]}</span>
                   <span className="badge-tension">{ROLE_TENSION[role]}</span>
                 </div>

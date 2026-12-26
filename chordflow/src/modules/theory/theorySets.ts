@@ -9,11 +9,13 @@
 //
 // - Organizar el “banco de acordes” por función o sistema.
 // - Facilitar la exploración guiada de acordes afines.
-// - Mantener alineación con el motor teórico roman2/Markov.
+// - Mantener alineación con el motor teórico chord/Markov.
 //
 // Solo se exportan aquellos conjuntos totalmente soportados
-// por el motor actual (roman2 y Markov).
+// por el motor actual (chord y Markov).
 // --------------------------------------------------
+
+import type { Scale } from "./chord";
 
 export type TheoryGroup = {
   name: string;
@@ -54,7 +56,7 @@ const DIATONIC: TheorySet = {
 
 // --------------------------------------------
 // 2) DOMINANTES SECUNDARIOS
-//    (totalmente soportados por roman2 / Markov)
+//    (totalmente soportados por chord / Markov)
 // --------------------------------------------
 const SECONDARY_DOMS: TheorySet = {
   id: "secondary",
@@ -98,7 +100,7 @@ const SECONDARY_DOMS: TheorySet = {
 */
 // --------------------------------------------
 // 4) INTERCAMBIO MODAL
-//    (recortado a lo que roman2 soporta: bIII, bVI, bVII, iv)
+//    (recortado a lo que chord soporta: bIII, bVI, bVII, iv)
 // --------------------------------------------
 const MODAL: TheorySet = {
   id: "modal",
@@ -123,7 +125,7 @@ const MODAL: TheorySet = {
 
 // --------------------------------------------
 // 5) MENOR ARMÓNICA
-//    FUTURO: V+, iii+, bVI+ no están aún en roman2
+//    FUTURO: V+, iii+, bVI+ no están aún en chord
 // --------------------------------------------
 /*const HARMONIC_MINOR: TheorySet = {
   id: "harmonicMinor",
@@ -143,10 +145,52 @@ const MODAL: TheorySet = {
 };*/
 
 // Solo se exportan los conjuntos plenamente soportados por el motor actual.
-export const THEORY_SETS: TheorySet[] = [
-  DIATONIC,
-  SECONDARY_DOMS,
-  MODAL,
-  // TRITONE,
-  // HARMONIC_MINOR,
-];
+const DIATONIC_MINOR: TheorySet = {
+  id: "diatonic",
+  label: "Diatónicos (menor)",
+  groups: [
+    {
+      name: "Tónica (T)",
+      description: "Acordes de reposo y estabilidad.",
+      degrees: [{ degree: "i" }, { degree: "bIII" }],
+    },
+    {
+      name: "Subdominante (S)",
+      description: "Preparan la dominante o vuelven a la tónica.",
+      degrees: [{ degree: "ii°" }, { degree: "iv" }, { degree: "bVI" }, { degree: "bVII" }],
+    },
+    {
+      name: "Dominante (D)",
+      description: "V y vii° usan la sensible de la menor armónica; v no la tiene.",
+      degrees: [{ degree: "V" }, { degree: "v" }, { degree: "vii°" }],
+    },
+  ],
+};
+
+const SECONDARY_MINOR: TheorySet = {
+  id: "secondary",
+  label: "Dominantes secundarios",
+  groups: [
+    {
+      name: "Dominantes secundarios",
+      description: "Dominantes que resuelven hacia grados de la tonalidad menor.",
+      degrees: [
+        { degree: "V/bIII" },
+        { degree: "V/iv" },
+        { degree: "V/V" },
+        { degree: "V/bVI" },
+        { degree: "V/bVII" },
+      ],
+    },
+  ],
+};
+
+export const THEORY_SETS: Record<Scale, TheorySet[]> = {
+  major: [DIATONIC, SECONDARY_DOMS, MODAL],
+  minor: [DIATONIC_MINOR, SECONDARY_MINOR],
+};
+
+/** Todos los grados de un conjunto teórico, en orden. */
+export function degreesOf(set: TheorySet): string[] {
+  return set.groups.flatMap((g) => g.degrees.map((d) => d.degree));
+}
