@@ -36,7 +36,7 @@ export function getBarWarnings(blocks: ChordBlock[]) {
 
   // Filtra compases que exceden 4 beats y devuelve advertencias
   return Object.entries(barUsage)
-    .filter(([_, beats]) => beats > 4)
+    .filter(([, beats]) => beats > 4)
     .map(([bar, beats]) => ({
       bar: Number(bar) + 1, // se convierte a 1-based para lectura humana
       beats,

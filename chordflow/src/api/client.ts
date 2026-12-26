@@ -21,6 +21,16 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+/** Progresión tal como la guarda y la devuelve el backend. */
+export type CloudProgression = {
+  id: string;
+  title?: string;
+  style?: string | null;
+  bpm?: number | null;
+  /** JSON sin validar: hay que comprobar su forma antes de usarlo. */
+  data: unknown;
+};
+
 export const api = {
   setToken(token: string) {
     localStorage.setItem("token", token);
@@ -56,14 +66,14 @@ export const api = {
     return request<Array<{ id: string; title: string }>>("/progressions");
   },
 
-  saveProgression(payload: any) {
-    return request<any>("/progressions", {
+  saveProgression(payload: object) {
+    return request<CloudProgression>("/progressions", {
       method: "POST",
       body: JSON.stringify(payload),
     });
   },
 
   getProgression(id: string) {
-    return request<any>(`/progressions/${id}`);
+    return request<CloudProgression>(`/progressions/${id}`);
   },
 };

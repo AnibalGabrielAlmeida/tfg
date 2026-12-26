@@ -13,7 +13,7 @@
 // Se actualiza automáticamente cada vez que se abre el panel.
 // --------------------------------------------------
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Preset } from "../modules/storage/library";
 import {
   listPresets,
@@ -21,8 +21,12 @@ import {
   deletePreset,
   duplicatePreset,
 } from "../modules/storage/library";
-import { api } from "../api/client";
+import { api, type CloudProgression } from "../api/client";
 import type { ChordBlock } from "../modules/progression/types";
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
 
 type CloudRow = { id: string; title: string; created_at?: string };
 
@@ -47,7 +51,7 @@ export default function LibraryPanel({
   };
 
   // callback para cargar una progresión nube en el App
-  onLoadCloud: (full: any) => void;
+  onLoadCloud: (full: CloudProgression & { data: ChordBlock[] }) => void;
 }) {
   // ----- Local -----
   const [items, setItems] = useState<Preset[]>([]);
@@ -62,7 +66,7 @@ export default function LibraryPanel({
   const [selectedCloudId, setSelectedCloudId] = useState<string>("");
   const [statusMsg, setStatusMsg] = useState<string>("");
 
-  const hasToken = useMemo(() => Boolean(api.getToken()), [open, statusMsg]);
+  const hasToken = api.isConnected();
 
   useEffect(() => {
     if (!open) return;
@@ -76,8 +80,8 @@ export default function LibraryPanel({
       const { token } = await api.login(email, password);
       api.setToken(token);
       setStatusMsg("✅ Sesión iniciada");
-    } catch (e: any) {
-      setStatusMsg(`❌ Login: ${e.message}`);
+    } catch (e) {
+      setStatusMsg(`❌ Login: ${errorText(e)}`);
     }
   }
 
@@ -85,12 +89,12 @@ export default function LibraryPanel({
     try {
       const list = await api.listProgressions();
       // Mostramos tal cual vienen del backend (title/id)
-      setCloudItems(list as any);
-      const firstId = (list as any)[0]?.id ?? "";
+      setCloudItems(list);
+      const firstId = list[0]?.id ?? "";
       setSelectedCloudId(firstId);
       setStatusMsg(`✅ Nube: ${list.length} progresiones`);
-    } catch (e: any) {
-      setStatusMsg(`❌ Nube list: ${e.message}`);
+    } catch (e) {
+      setStatusMsg(`❌ Nube list: ${errorText(e)}`);
     }
   }
 
@@ -109,12 +113,12 @@ export default function LibraryPanel({
       setStatusMsg(`✅ Guardado en la nube (${created.id})`);
       // refrescar lista para que aparezca
       await handleCloudList();
-    } catch (e: any) {
-      setStatusMsg(`❌ Nube save: ${e.message} (podés guardar local)`);
+    } catch (e) {
+      setStatusMsg(`❌ Nube save: ${errorText(e)} (podés guardar local)`);
     }
   }
 
-  function isCompatible(data: any): boolean {
+  function isCompatible(data: unknown): data is ChordBlock[] {
     // chequeo mínimo para evitar crasheos: array + campos típicos
     if (!Array.isArray(data)) return false;
     // si está vacío lo consideramos ok
@@ -128,17 +132,18 @@ export default function LibraryPanel({
     try {
       if (!selectedCloudId) return;
       const full = await api.getProgression(selectedCloudId);
+      const { data } = full;
 
-      if (!isCompatible(full.data)) {
+      if (!isCompatible(data)) {
         setStatusMsg("⚠️ Esta progresión no es compatible con esta versión del prototipo.");
         return;
       }
 
-      onLoadCloud(full);
+      onLoadCloud({ ...full, data });
       setStatusMsg("✅ Cargada desde la nube");
       onClose();
-    } catch (e: any) {
-      setStatusMsg(`❌ Nube load: ${e.message}`);
+    } catch (e) {
+      setStatusMsg(`❌ Nube load: ${errorText(e)}`);
     }
   }
 

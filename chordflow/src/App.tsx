@@ -424,7 +424,7 @@ useEffect(() => {
           setStyle(cloudStyle);
         }
 
-        setFromPreset(full.data ?? []);
+        setFromPreset(full.data);
       }}
       />
 

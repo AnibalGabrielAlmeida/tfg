@@ -183,18 +183,24 @@ function toTFGShape(p: Preset) {
  * Permite, opcionalmente, conservar un id existente para operaciones
  * de actualización.
  */
+type PresetLike = Pick<Preset, "title" | "key" | "bpm" | "style" | "version"> & {
+  id?: string;
+  blocks?: ChordBlock[];
+  progression?: ChordBlock[];
+};
+
 function fromTFGShape(
-  p: any
+  p: PresetLike
 ): Omit<Preset, "id" | "createdAt" | "updatedAt"> & { id?: string } {
   return {
     title: p.title,
     bpm: p.bpm,
     key: p.key,
     style: p.style,
-    progression: p.blocks ?? p.progression,
+    progression: p.blocks ?? p.progression ?? [],
     version: p.version ?? CURRENT_VERSION,
     ...(p.id ? { id: p.id } : {}),
-  } as any;
+  };
 }
 
 // --------------------------------------------------
@@ -207,20 +213,10 @@ function fromTFGShape(
  * - Si incluye id, se actualiza el preset correspondiente.
  * - Si no incluye id, se crea un nuevo preset.
  */
-export function saveProgression(presetLike: {
-  id?: string;
-  title: string;
-  key: string;
-  bpm: number;
-  style: string;
-  blocks: ChordBlock[];
-  version?: string;
-}) {
+export function saveProgression(presetLike: PresetLike) {
   const base = fromTFGShape(presetLike);
-  if (base.id) {
-    return updatePreset(base.id, { ...base });
-  }
-  return saveNewPreset(base);
+  // Un id que no existe acá viene de otra biblioteca: se agrega con ese id
+  return (base.id && updatePreset(base.id, base)) || saveNewPreset(base);
 }
 
 /**

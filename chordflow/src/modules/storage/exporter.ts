@@ -50,7 +50,7 @@ export function importLibraryFromJSON(
   json: string,
   mode: ImportMode = "merge"
 ): { imported: number } {
-  let parsed: any;
+  let parsed;
 
   // Intento de parseo seguro
   try {
@@ -74,7 +74,7 @@ export function importLibraryFromJSON(
   // Modo replace: eliminar biblioteca actual antes de importar
   if (mode === "replace") {
     const current = loadAll();
-    current.forEach((p: any) => {
+    current.forEach((p) => {
       if (p.id) deleteById(p.id);
     });
   }

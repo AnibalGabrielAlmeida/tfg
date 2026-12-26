@@ -39,7 +39,8 @@ function makeId() {
  * - Adapta la lista de acordes desde "blocks" o "progression".
  * - Completa el campo de versión en caso de estar ausente.
  */
-function normalizePreset(input: any, forcedId?: string): Preset {
+function normalizePreset(raw: unknown, forcedId?: string): Preset {
+  const input = (raw ?? {}) as Record<string, unknown>;
   const now = Date.now();
 
   const id = String(forcedId ?? input.id ?? makeId());
@@ -90,14 +91,14 @@ function normalizePreset(input: any, forcedId?: string): Preset {
  * - Objetos con id como clave y preset como valor.
  * - Cualquier otra estructura se descarta y devuelve un store vacío.
  */
-export function migrateStore(raw: any): Store {
+export function migrateStore(raw: unknown): Store {
   const store: Store = {};
 
   if (!raw) return store;
 
   // Caso 1: array de presets
   if (Array.isArray(raw)) {
-    raw.forEach((p: any) => {
+    raw.forEach((p) => {
       const norm = normalizePreset(p);
       store[norm.id] = norm;
     });
