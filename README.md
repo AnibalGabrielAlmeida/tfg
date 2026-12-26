@@ -199,6 +199,8 @@ Then log in from the Biblioteca panel in the app. Everything except cloud save/l
 
 **Tests:** `npm test` in `chordflow/` runs the Vitest suite over the pure theory and recommendation modules; `npm run test:watch` re-runs on save. There are no tests in `backend/` yet.
 
+**CI:** GitHub Actions runs lint, tests and build for the frontend, and `tsc` for the backend, on every pull request (`.github/workflows/ci.yml`).
+
 **Production builds:** `npm run build` in `backend/` (`tsc` → `dist/`, then `npm start` runs `node dist/index.js`) and in `chordflow/` (`tsc -b && vite build`).
 
 **Requirements:** Node.js 18+, PostgreSQL (or a Neon connection string).
@@ -274,8 +276,7 @@ Scope limits here are deliberate; the rest are real debts, listed so a reader do
 
 **Engineering debt**
 
-- **The backend has no tests.** The frontend covers its pure modules with 129 Vitest cases (`npm test` in `chordflow/`), but `backend/` has no test runner and no test file.
-- **No CI.** No `.github/` workflows; nothing runs the build, `tsc` or `npm run lint` on push.
+- **The backend has no tests.** The frontend covers its pure modules with 131 Vitest cases (`npm test` in `chordflow/`), but `backend/` has no test runner and no test file.
 - **No containerization.** No `Dockerfile` or `docker-compose.yml`, so local setup means installing Postgres by hand.
 - **The backend forces SSL on the database connection**, which makes a default local Postgres unusable without editing the source.
 - **Cloud progressions can't be edited or deleted.** The API only has `POST` and two `GET` routes — saving twice creates two rows.
@@ -292,7 +293,7 @@ Scope limits here are deliberate; the rest are real debts, listed so a reader do
 
 ## Future Work
 
-- Tests on the backend, then CI running build + lint + tests
+- Tests on the backend
 - Full CRUD for cloud progressions, and registration from the UI
 - Minor mode, modal matrices and more keys; time signatures other than 4/4 (which also means touching the audio engine, not just the theory)
 - Second-order Markov model for richer context awareness
