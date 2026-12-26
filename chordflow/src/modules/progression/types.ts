@@ -13,6 +13,8 @@
 // --------------------------------------------------
 
 // Estructura de un ítem guardado en la biblioteca local
+import type { RomanDegree } from "../theory/roman2";
+
 export type LibraryItem = {
   id: string;
   title: string;
@@ -26,14 +28,7 @@ export type LibraryItem = {
 };
 
 // Grados romanos tradicionales de la escala mayor
-export type RomanDegree =
-  | "I"
-  | "ii"
-  | "iii"
-  | "IV"
-  | "V"
-  | "vi"
-  | "vii°";
+export type { RomanDegree };
 // Solo se aceptan estos valores para evitar errores tipográficos en la notación.
 
 // Representa un bloque individual dentro de la progresión

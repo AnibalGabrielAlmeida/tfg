@@ -20,6 +20,7 @@ import { THEORY_SETS } from "../modules/theory/theorySets";
 import {
   degreeToChordName,
   isTonalKey as isValidTonalKey,
+  isRomanDegree as isValidRomanDegree,
   type TonalKey,
   type RomanDegree,
 } from "../modules/theory/roman2";
@@ -33,20 +34,6 @@ type ChordPoolProps = {
   /** Callback para insertar un nuevo grado en la progresión activa */
   onInsert: (degree: string) => void;
 };
-
-// ---------------------------------------------
-// Helpers para validar tonalidades y grados
-// ---------------------------------------------
-// Debe mantenerse consistente con el tipo RomanDegree
-const ROMAN_DEGREES: RomanDegree[] = [
-  "I", "ii", "iii", "IV", "V", "vi", "vii°",
-  "bIII", "iv", "bVI", "bVII",
-  "V/ii", "V/iii", "V/IV", "V/V", "V/vi",
-];
-
-function isValidRomanDegree(d: string): d is RomanDegree {
-  return ROMAN_DEGREES.includes(d as RomanDegree);
-}
 
 // --------------------------------------------------
 // Mapea grados romanos (I, ii, V/ii, bVII, etc.) a nombres de acorde

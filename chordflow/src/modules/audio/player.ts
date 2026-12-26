@@ -20,7 +20,7 @@
 import * as Tone from "tone";
 import type { ChordBlock } from "../progression/types";
 import { chordNotesFromDegree } from "../theory/roman";
-import { applyVoicing, smoothVoiceLeading } from "../theory/voicings";
+import { applyVoicing, rootBass, smoothVoiceLeading } from "../theory/voicings";
 import { createEPInstrument } from "./fxChain";
 import { getNextDownbeatSwap } from "./downbeat";
 
@@ -54,6 +54,9 @@ let pendingReschedule: number | null = null;
 
 // Fin del loop programado actualmente, en ticks
 let loopEndTicks = 0;
+
+/** Cambia con cada stop, para descartar un playOnce que aún esperaba la carga. */
+let playOnceRequest = 0;
 
 // Último voicing ejecutado (para aplicar smooth voice leading)
 let lastVoicing: string[] | null = null;
@@ -131,6 +134,7 @@ export async function play() {
  * la indicación de bloque activo.
  */
 export function stop() {
+  playOnceRequest++;
   Transport.stop();
 
   // Un cambio que esperaba su downbeat ya no aplica: el próximo Play
@@ -162,6 +166,31 @@ export async function scheduleProgression(
 ) {
   const synth = await ensureInstrument();
   scheduleEvents(synth, progression, bpm, key);
+}
+
+/**
+ * Toca un acorde: fundamental en el bajo y, arriba, drop-2 si es el primero
+ * o el voicing más cercano al anterior en los siguientes.
+ */
+function triggerChord(
+  synth: Tone.Sampler,
+  key: string,
+  degree: string,
+  durTicks: number,
+  time: number
+) {
+  const rawNotes = chordNotesFromDegree(key, degree);
+  const voiced = lastVoicing
+    ? smoothVoiceLeading(lastVoicing, rawNotes)
+    : applyVoicing(rawNotes, "drop2");
+
+  synth.triggerAttackRelease(
+    [rootBass(rawNotes), ...voiced],
+    Tone.Ticks(durTicks).toSeconds(),
+    humanizeTime(time),
+    humanizeVelocity()
+  );
+  lastVoicing = voiced;
 }
 
 /**
@@ -218,26 +247,8 @@ function scheduleEvents(
         // Notifica qué bloque acaba de comenzar a sonar
         notifyActiveBlock(b.id);
 
-        const rawNotes = chordNotesFromDegree(key, b.degree);
-
-        // Generación de voicing:
-        // - Primer acorde del loop: drop2.
-        // - Acordes siguientes: smooth voice leading desde el último voicing.
-        let voiced: string[];
-        const isLoopStart = startTicks === loopStartTicks;
-
-        if (!lastVoicing || isLoopStart) {
-          voiced = applyVoicing(rawNotes, "drop2");
-        } else {
-          voiced = smoothVoiceLeading(lastVoicing, rawNotes);
-        }
-
-        const durSec = Tone.Ticks(effDurTicks).toSeconds();
-        const humanTime = humanizeTime(time);
-        const velocity = humanizeVelocity();
-
-        synth.triggerAttackRelease(voiced, durSec, humanTime, velocity);
-        lastVoicing = voiced;
+        if (startTicks === loopStartTicks) lastVoicing = null;
+        triggerChord(synth, key, b.degree, effDurTicks, time);
       } catch (e) {
         console.warn("[schedule] chord error:", e);
       }
@@ -292,4 +303,61 @@ export async function rescheduleAtNextDownbeat(
     pendingReschedule = null;
     scheduleEvents(synth, progression, bpm, key);
   }, Tone.Ticks(swapTick));
+}
+
+/** Cadencia que fija la tonalidad en el oído antes de un ejercicio. */
+const CADENCE = ["I", "IV", "V", "I"];
+
+/**
+ * Toca una progresión una sola vez, sin loop, y se detiene al terminar.
+ * Con withCadence suena antes una cadencia de un compás y un compás de
+ * silencio; esos acordes no se informan como bloque activo.
+ */
+export async function playOnce(
+  blocks: ChordBlock[],
+  bpm: number,
+  key: string,
+  withCadence = false
+) {
+  stop();
+  const request = playOnceRequest;
+
+  await Tone.start();
+  const synth = await ensureInstrument();
+  if (request !== playOnceRequest) return;
+
+  clearScheduled();
+  lastVoicing = null;
+  Transport.loop = false;
+  Transport.bpm.value = bpm;
+
+  const ppq = Transport.PPQ;
+  let cursorTicks = 0;
+
+  const add = (degree: string, beats: number, id: string | null) => {
+    const durTicks = beats * ppq;
+    scheduledIds.push(
+      Transport.schedule((time) => {
+        notifyActiveBlock(id);
+        triggerChord(synth, key, degree, Math.floor(durTicks * 0.96), time);
+      }, Tone.Ticks(cursorTicks))
+    );
+    cursorTicks += durTicks;
+  };
+
+  if (withCadence) {
+    CADENCE.forEach((degree) => add(degree, 1, null));
+    cursorTicks += 4 * ppq;
+  }
+  blocks.forEach((b) => add(b.degree, b.durationBeats, b.id));
+
+  // El callback corre un poco antes de que suene: Draw espera al instante real
+  scheduledIds.push(
+    Transport.schedule((time) => {
+      Tone.getDraw().schedule(() => {
+        if (request === playOnceRequest) stop();
+      }, time);
+    }, Tone.Ticks(cursorTicks))
+  );
+  Transport.start("+0.05");
 }

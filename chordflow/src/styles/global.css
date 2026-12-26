@@ -69,6 +69,12 @@
    Layout base
    ---------------------------------------- */
 
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 html,
 body {
   margin: 0;
@@ -376,7 +382,8 @@ body {
   border-radius: var(--radius-sm);
   padding: 6px 8px;
   font-size: 12px;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(260px, 60vw);
   z-index: 40;
   box-shadow: var(--shadow-soft);
 }
@@ -473,8 +480,8 @@ body {
 
 /* Bloque de acorde tipo “tarjeta musical” */
 .progression-item {
-  flex: 0 0 145px;         /* ancho base de cada acorde */
-  max-width: 165px;
+  flex: 0 0 167px;         /* ancho base de cada acorde, con padding */
+  max-width: 187px;
   display: flex;
   justify-content: space-between;
   align-items: stretch;
@@ -742,6 +749,7 @@ body {
 
 .toolbar-container {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 20px;
@@ -765,6 +773,7 @@ body {
 
 .toolbar-middle {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 16px;
 }
@@ -796,6 +805,7 @@ body {
 
 .toolbar-save {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
 }
@@ -1057,8 +1067,6 @@ body {
 .chord-pool {
   margin-top: 16px;
   max-width: 720px;   /* más compacto, no se estira tanto */
-  margin-right: 12px;
-  box-sizing: border-box;
 }
 
 /* --- ChordPool layout & groups --- */
@@ -1137,4 +1145,122 @@ body {
 .chord-pool-chip.role-D:hover {
   background: rgba(245, 158, 11, 0.12);
   border-color: rgba(245, 158, 11, 0.9);
+}
+
+/* ----------------------------------------
+   Modos Crear / Entrenar
+   ---------------------------------------- */
+
+.mode-nav {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.share-row,
+.train-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.train-panel {
+  max-width: 860px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.train-panel p,
+.train-panel .chord-pool-select {
+  margin: 0;
+}
+
+.train-panel .chord-pool-chips {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.train-help {
+  color: var(--color-text-soft);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.train-slots {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.train-slot {
+  width: 100%;
+  min-height: 76px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-panel-soft);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.train-slot:disabled {
+  cursor: default;
+}
+
+.train-slot strong {
+  font-size: 22px;
+}
+
+.train-slot--selected {
+  border-color: var(--color-accent);
+}
+
+.train-slot--ok {
+  border-color: var(--color-success);
+}
+
+.train-slot--function {
+  border-color: var(--color-warning);
+}
+
+.train-slot--wrong {
+  border-color: var(--color-error);
+}
+
+.train-slot--active {
+  background: rgba(56, 189, 248, 0.18);
+}
+
+.train-feedback {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.train-feedback .card {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px;
 }

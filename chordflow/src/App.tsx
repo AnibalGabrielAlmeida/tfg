@@ -33,6 +33,13 @@ import { useProgressionManager } from "./modules/progression/useProgressionManag
 import { usePlayback } from "./modules/audio/usePlayback";
 import type { Style } from "./modules/recommendation/markov";
 import SuggestionPanel from "./components/SuggestionPanel";
+import TrainPanel from "./components/TrainPanel";
+import {
+  HASH_PREFIX,
+  MAX_SHARED_BLOCKS,
+  encodeExercise,
+  type Exercise,
+} from "./modules/training/exercise";
 import ChordPool from "./components/ChordPool";
 import { api } from "./api/client";
 import { MAJOR_KEYS } from "./modules/theory/roman2";
@@ -45,6 +52,15 @@ const STYLES = ["Pop", "Neo"] as const;
 // Componente de aplicación principal
 // -----------------------------
 function App() {
+  // Modo de la app. Un enlace de ejercicio abre directamente Entrenar.
+  const [mode, setMode] = useState<"create" | "train">(() =>
+    window.location.hash.startsWith(HASH_PREFIX) ? "train" : "create"
+  );
+  // Fuerza un TrainPanel nuevo cuando se abre otro enlace con la app abierta
+  const [linkCount, setLinkCount] = useState(0);
+  const [shareUrl, setShareUrl] = useState("");
+  const [copied, setCopied] = useState(false);
+
   // Controles globales de la sesión
   const [key, setKey] = useState<(typeof KEYS)[number]>("C");
   const [bpm, setBpm] = useState(100);
@@ -140,6 +156,45 @@ function App() {
     }
   }
 
+  function changeMode(next: typeof mode) {
+    stopPlayback();
+    setMode(next);
+  }
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (!window.location.hash.startsWith(HASH_PREFIX)) return;
+      stopPlayback();
+      setMode("train");
+      setLinkCount((n) => n + 1);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, [stopPlayback]);
+
+  // El enlace mostrado deja de valer en cuanto cambia la progresión
+  useEffect(() => setShareUrl(""), [progression, bpm, key]);
+
+  /** Genera el enlace del ejercicio y lo copia; si no se puede, queda a la vista. */
+  async function handleShare() {
+    const { origin, pathname } = window.location;
+    const url = origin + pathname + encodeExercise({ key, bpm, blocks: progression });
+    setShareUrl(url);
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  function handleOpenInEditor(exercise: Exercise) {
+    setKey(exercise.key as typeof key);
+    setBpm(exercise.bpm);
+    setFromPreset(exercise.blocks);
+    changeMode("create");
+  }
+
   // Play/Stop disparados desde la Toolbar
   const handlePlay = async () => {
     await playFromState(progression, bpm, key);
@@ -162,6 +217,8 @@ function App() {
    */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Al escribir en un campo, el espacio es texto
+      if ((e.target as HTMLElement).closest("input, textarea, select")) return;
       if (e.code === "Space") {
         e.preventDefault();
         if (isPlaying) {
@@ -171,9 +228,10 @@ function App() {
         }
       }
     };
+    if (mode !== "create") return;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isPlaying, progression, bpm, key, playFromState, stopPlayback]);
+  }, [mode, isPlaying, progression, bpm, key, playFromState, stopPlayback]);
 
 useEffect(() => {
   if (libraryOpen) setConnected(api.isConnected());
@@ -223,6 +281,28 @@ useEffect(() => {
   // -----------------
   return (
     <main className="app-root">
+      <nav className="mode-nav" aria-label="Modo">
+        {(["create", "train"] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            className={`btn ${mode === m ? "btn-primary" : "btn-ghost"}`}
+            aria-current={mode === m ? "page" : undefined}
+            onClick={() => changeMode(m)}
+          >
+            {m === "create" ? "Crear" : "Entrenar"}
+          </button>
+        ))}
+      </nav>
+
+      {mode === "train" ? (
+        <TrainPanel
+          key={linkCount}
+          activeBlockId={activeBlockId}
+          onOpenInEditor={handleOpenInEditor}
+        />
+      ) : (
+      <>
       {/* Encabezado: barra superior con controles globales */}
       <header className="app-header">
         <Toolbar
@@ -267,6 +347,33 @@ useEffect(() => {
               onDuplicate={duplicateBlock}
               onDelete={deleteBlock}
             />
+          </div>
+
+          {/* Convertir la progresión en un ejercicio para compartir */}
+          <div className="share-row">
+            <button
+              type="button"
+              className="btn"
+              disabled={!progression.length || progression.length > MAX_SHARED_BLOCKS}
+              title={`De 1 a ${MAX_SHARED_BLOCKS} acordes`}
+              onClick={handleShare}
+            >
+              Convertir en ejercicio
+            </button>
+            {shareUrl && (
+              <>
+                <input
+                  className="toolbar-title-input"
+                  readOnly
+                  value={shareUrl}
+                  aria-label="Enlace del ejercicio"
+                  onFocus={(e) => e.target.select()}
+                />
+                <span className="text-soft" role="status">
+                  {copied ? "Enlace copiado" : "Copiá este enlace"}
+                </span>
+              </>
+            )}
           </div>
 
           {/* Banco de acordes organizado por sistemas teóricos */}
@@ -330,6 +437,8 @@ useEffect(() => {
         style={{ display: "none" }}
         onChange={handleImportFileChange}
       />
+      </>
+      )}
     </main>
   );
 }

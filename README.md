@@ -26,11 +26,15 @@ This platform integrates all three into a single interactive experience: **build
 
 ### Visual progression editor
 
-Chord blocks are added from a chord bank grouped by theory system (diatonic, secondary dominants, modal interchange), reordered by drag and drop, resized in beats, duplicated or deleted. Each block shows its Roman numeral degree, so you think in harmonic function rather than in chord names. Edits that would push a bar past 4 beats are rejected instead of applied (`chordflow/src/modules/progression/useProgressionManager.ts`).
+Chord blocks are added from a chord bank grouped by theory system (diatonic, secondary dominants, modal interchange), reordered by drag and drop, or deleted (every block added from the UI lasts 4 beats). Each block shows its Roman numeral degree, so you think in harmonic function rather than in chord names. Edits that would push a bar past 4 beats are rejected instead of applied (`chordflow/src/modules/progression/useProgressionManager.ts`).
+
+### Ear training from any progression
+
+The **Entrenar** mode plays a cadence and then a progression, and the listener rebuilds it with the same degrees the editor uses. Exercises come from three levels, or from a link: "Convertir en ejercicio" encodes the current progression in the URL, so no account or backend is involved (the answer is encoded, not encrypted — it is for practice, not for grading). Each mistake is explained by comparing tonal function, shared notes and bass, and both chords can be played back to back (`chordflow/src/modules/training/exercise.ts`).
 
 ### Real-time audio playback
 
-Tone.js schedules the progression as a loop over `Tone.Transport`, using a sampled Rhodes (`chordflow/public/samples/rhodes/`), drop-2 voicings with voice leading between consecutive chords, and light timing/velocity humanization. The currently sounding block is highlighted. Spacebar toggles play/stop. No plugins, no installs.
+Tone.js schedules the progression as a loop over `Tone.Transport`, using a sampled Rhodes (`chordflow/public/samples/rhodes/`), the root in the bass under drop-2 voicings with voice leading between consecutive chords, and light timing/velocity humanization. The currently sounding block is highlighted. Spacebar toggles play/stop. No plugins, no installs.
 
 ### Tonal function visualization
 
@@ -270,7 +274,7 @@ Scope limits here are deliberate; the rest are real debts, listed so a reader do
 
 **Engineering debt**
 
-- **The backend has no tests.** The frontend covers its pure modules with 112 Vitest cases (`npm test` in `chordflow/`), but `backend/` has no test runner and no test file.
+- **The backend has no tests.** The frontend covers its pure modules with 129 Vitest cases (`npm test` in `chordflow/`), but `backend/` has no test runner and no test file.
 - **No CI.** No `.github/` workflows; nothing runs the build, `tsc` or `npm run lint` on push.
 - **No containerization.** No `Dockerfile` or `docker-compose.yml`, so local setup means installing Postgres by hand.
 - **The backend forces SSL on the database connection**, which makes a default local Postgres unusable without editing the source.
