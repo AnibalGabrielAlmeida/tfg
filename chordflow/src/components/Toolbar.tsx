@@ -17,6 +17,7 @@
 // componente padre mediante callbacks.
 // --------------------------------------------------
 
+import type { Scale } from "../modules/theory/chord";
 import ToolbarMenu from "./ToolbarMenu";
 
 type Props = {
@@ -28,6 +29,10 @@ type Props = {
 
   /** Handler para actualizar la tonalidad seleccionada */
   onChangeKey: (k: string) => void;
+
+  /** Modo de la tonalidad */
+  scale: Scale;
+  onChangeScale: (s: Scale) => void;
 
   /** Tempo actual en BPM */
   bpm: number;
@@ -81,6 +86,8 @@ export default function Toolbar({
   keyValue,
   keys,
   onChangeKey,
+  scale,
+  onChangeScale,
   bpm,
   onChangeBpm,
   styleValue,
@@ -114,6 +121,14 @@ export default function Toolbar({
             {keys.map((k) => (
               <option key={k} value={k}>{k}</option>
             ))}
+          </select>
+        </label>
+
+        <label>
+          Modo
+          <select value={scale} onChange={(e) => onChangeScale(e.target.value as Scale)}>
+            <option value="major">Mayor</option>
+            <option value="minor">Menor</option>
           </select>
         </label>
 

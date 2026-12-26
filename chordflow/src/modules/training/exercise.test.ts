@@ -9,22 +9,22 @@ import {
   judge,
   optionsFor,
 } from "./exercise";
-import { chordNotesFromDegree } from "../theory/roman";
-import { MAJOR_KEYS, ROMAN_DEGREES } from "../theory/roman2";
-import { applyVoicing, rootBass, smoothVoiceLeading } from "../theory/voicings";
+import { chordNotesFromDegree, KEYS, toTriad, withInversion, withSeventh } from "../theory/chord";
+import { THEORY_SETS, degreesOf } from "../theory/theorySets";
+import { applyVoicing, bassNote, smoothVoiceLeading } from "../theory/voicings";
 import { noteToMidi } from "../recommendation/heuristics";
 
 const link = (value: unknown) => HASH_PREFIX + btoa(JSON.stringify(value));
 
 describe("generateExercise", () => {
-  it.each([0, 1, 2])("nivel %i: usa todos sus grados, sólo esos, y sin repetir seguidos", (level) => {
+  it.each(LEVELS.map((_, i) => i))("nivel %i: usa todos sus grados, sólo esos, y sin repetir seguidos", (level) => {
     const seen = new Set<string>();
     for (let i = 0; i < 500; i++) {
       const degrees = generateExercise(level).blocks.map((b) => b.degree);
       expect(degrees).toHaveLength(4);
       degrees.forEach((d, j) => {
         seen.add(d);
-        expect(d).not.toBe(degrees[j - 1]);
+        if (j > 0) expect(toTriad(d)).not.toBe(toTriad(degrees[j - 1]));
       });
     }
     expect([...seen].sort()).toEqual([...LEVELS[level].degrees].sort());
@@ -36,6 +36,13 @@ describe("judge", () => {
     expect(judge("ii", "ii")).toBe("ok");
     expect(judge("IV", "ii")).toBe("function");
     expect(judge("V", "ii")).toBe("wrong");
+  });
+
+  it("distingue inversiones y séptimas del mismo grado", () => {
+    expect(judge("I^1", "I")).toBe("function");
+    expect(judge("V", "V7")).toBe("function");
+    expect(judge("bIII", "i", "minor")).toBe("function");
+    expect(explainMistake("C", "I^1", "I")).toContain("Tienen las mismas notas");
   });
 
   it("acepta V/IV por I, que suenan igual", () => {
@@ -53,7 +60,7 @@ describe("explainMistake", () => {
   });
 
   it("si el bajo es el mismo, señala el tipo de acorde", () => {
-    expect(explainMistake("C", "IV", "iv")).toContain("IV es mayor y iv es menor");
+    expect(explainMistake("C", "IV", "iv")).toContain("IV es F (mayor) y iv es Fm (menor)");
   });
 });
 
@@ -61,6 +68,7 @@ describe("enlace", () => {
   it("ida y vuelta, con grados no diatónicos y vii°", () => {
     const exercise = {
       key: "Eb" as const,
+      scale: "major" as const,
       bpm: 96,
       blocks: (["I", "V/ii", "vii°"] as const).map((degree, i) => ({
         id: `s${i}`,
@@ -69,10 +77,22 @@ describe("enlace", () => {
       })),
     };
     expect(decodeExercise(encodeExercise(exercise))).toEqual(exercise);
-    expect(optionsFor(exercise)).toEqual(ROMAN_DEGREES);
+    expect(optionsFor(exercise)).toEqual(THEORY_SETS.major.flatMap(degreesOf));
+  });
+
+  it("abre los enlaces anteriores al modo menor", () => {
+    expect(decodeExercise(link(["C", 80, [["V/ii", 4]]]))).toMatchObject({ scale: "major" });
+  });
+
+  it("ofrece las formas que usa la respuesta, y siempre la respuesta", () => {
+    const decoded = decodeExercise(link(["C", 80, [["i7", 4], ["V7^1", 4], ["bII", 4]], "minor"]))!;
+    const options = optionsFor(decoded);
+    expect(options).toEqual(expect.arrayContaining(["i", "iv7", "V7^1", "vii°7", "bII"]));
+    expect(options).not.toContain("V7^2");
   });
 
   it.each([
+    ["modo", link(["C", 80, [["I", 4]], "dorio"])],
     ["sin prefijo", "#otra-cosa"],
     ["base64 roto", HASH_PREFIX + "%%%"],
     ["tonalidad", link(["H", 80, [["I", 4]]])],
@@ -86,19 +106,27 @@ describe("enlace", () => {
   });
 });
 
-describe("rootBass", () => {
-  it("la fundamental queda siempre por debajo de las demás voces", () => {
-    for (const key of MAJOR_KEYS) {
-      let voicing: string[] = [];
-      // Recorre todos los pares de grados para cubrir la deriva del voice leading
-      for (const a of ROMAN_DEGREES) {
-        for (const b of ROMAN_DEGREES) {
-          for (const degree of [a, b]) {
-            const raw = chordNotesFromDegree(key, degree);
-            voicing = voicing.length ? smoothVoiceLeading(voicing, raw) : applyVoicing(raw, "drop2");
-            const bass = noteToMidi(rootBass(raw));
-            expect(bass % 12).toBe(noteToMidi(raw[0]) % 12);
-            expect(bass).toBeLessThanOrEqual(Math.min(...voicing.map(noteToMidi)));
+describe("bassNote", () => {
+  it("toca la nota de la inversión, siempre por debajo de las demás voces", () => {
+    for (const scale of ["major", "minor"] as const) {
+      const triads = THEORY_SETS[scale].flatMap(degreesOf);
+      const chords = [...triads, ...triads.map((d) => withSeventh(d, scale))];
+      for (const key of KEYS[scale]) {
+        let voicing: string[] = [];
+        // Recorre todos los pares para cubrir la deriva del voice leading
+        for (const a of chords) {
+          for (const b of chords) {
+            for (const degree of [a, b]) {
+              const raw = chordNotesFromDegree(key, degree);
+              voicing = voicing.length ? smoothVoiceLeading(voicing, raw) : applyVoicing(raw, "drop2");
+              const lowest = Math.min(...voicing.map(noteToMidi));
+              raw.forEach((note, n) => {
+                const bass = noteToMidi(bassNote(key, withInversion(degree, n)!)!);
+                if (bass % 12 !== noteToMidi(note) % 12 || bass > lowest) {
+                  throw new Error(`${key} ${degree} inversión ${n}: bajo ${bass}, voces ${voicing}`);
+                }
+              });
+            }
           }
         }
       }

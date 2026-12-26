@@ -69,6 +69,36 @@ const RULES: BerkleeRule[] = [
     description: "IV resuelve en I (cadencia plagal)",
   },
 
+  // --- Cadencias en modo menor ---
+  {
+    from: "V",
+    to: "i",
+    boost: 3,
+    tag: "cadence",
+    description: "V resuelve en i (cadencia auténtica en menor)",
+  },
+  {
+    from: "ii°",
+    to: "V",
+    boost: 2,
+    tag: "cadence",
+    description: "ii° prepara V (predominante → dominante)",
+  },
+  {
+    from: "iv",
+    to: "i",
+    boost: 1.5,
+    tag: "cadence",
+    description: "iv resuelve en i (cadencia plagal en menor)",
+  },
+  {
+    from: "bVII",
+    to: "i",
+    boost: 1.5,
+    tag: "cadence",
+    description: "bVII sube un tono hacia i (cadencia eólica, sin sensible)",
+  },
+
   // --- Dominantes secundarios ---
   {
     from: "V/ii",

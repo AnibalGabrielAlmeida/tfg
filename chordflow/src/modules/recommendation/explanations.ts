@@ -13,8 +13,9 @@
 // educativos dentro de la interfaz.
 // --------------------------------------------------
 
-import { functionalRoleMajor } from "../theory/functions";
+import { functionalRole } from "../theory/functions";
 import { getBerkleeExplanation } from "../theory/berklee";
+import { formatDegree, toTriad, type Scale } from "../theory/chord";
 import type { Style } from "./markov";
 
 export interface SuggestionExplanationParams {
@@ -26,6 +27,9 @@ export interface SuggestionExplanationParams {
 
   /** Estilo armónico activo ("Pop" | "Neo") */
   style: Style;
+
+  /** Modo de la tonalidad (mayor por defecto) */
+  scale?: Scale;
 }
 
 type Role = "T" | "S" | "D";
@@ -86,17 +90,17 @@ function styleLabel(style: Style): string {
 export function getSuggestionExplanation(
   params: SuggestionExplanationParams
 ): string {
-  const { fromDegree, toDegree, style } = params;
+  const { fromDegree, toDegree, style, scale } = params;
 
-  // Funciones tonales básicas (modo mayor)
-  const fromRole = functionalRoleMajor(fromDegree) as Role;
-  const toRole = functionalRoleMajor(toDegree) as Role;
+  // Funciones tonales básicas
+  const fromRole = functionalRole(fromDegree, scale) as Role;
+  const toRole = functionalRole(toDegree, scale) as Role;
 
-  const fromTag = `${fromDegree} (${roleLabel(fromRole)})`;
-  const toTag = `${toDegree} (${roleLabel(toRole)})`;
+  const fromTag = `${formatDegree(fromDegree)} (${roleLabel(fromRole)})`;
+  const toTag = `${formatDegree(toDegree)} (${roleLabel(toRole)})`;
 
   // Intentar primero una explicación específica basada en reglas Berklee
-  const berkleeText = getBerkleeExplanation(fromDegree, toDegree);
+  const berkleeText = getBerkleeExplanation(toTriad(fromDegree), toTriad(toDegree));
 
   if (berkleeText) {
     return `${fromTag} → ${toTag}: ${berkleeText}.`;
@@ -216,6 +220,61 @@ export const CHORD_INFO: Record<string, BriefExtraInfo> = {
   },
 };
 
+/** En menor estos grados son propios de la tonalidad, no prestados. */
+const MINOR_CHORD_INFO: Record<string, BriefExtraInfo> = {
+  i: {
+    origin: "Acorde de tónica",
+    color: "Reposo, color oscuro",
+    styleHint: "Centro de cualquier progresión en menor",
+  },
+  "ii°": {
+    origin: "Segundo grado de la menor natural",
+    color: "Inestable, prepara la dominante",
+    styleHint: "Base del ii–V–i de jazz y de la cadencia clásica",
+  },
+  bIII: {
+    origin: "Relativa mayor",
+    color: "Luminoso dentro del modo menor",
+    styleHint: "Muy usado en pop y rock en menor",
+  },
+  iv: {
+    origin: "Subdominante de la menor natural",
+    color: "Melancólico, de preparación",
+    styleHint: "Común en todos los géneros",
+  },
+  v: {
+    origin: "Dominante de la menor natural, sin sensible",
+    color: "Tensión suave, sonido modal",
+    styleHint: "Típico en folk, rock y música modal",
+  },
+  V: {
+    origin: "Dominante de la menor armónica",
+    color: "Tensión fuerte por la sensible",
+    styleHint: "Fundamental en las cadencias en menor",
+  },
+  bVI: {
+    origin: "Sexto grado de la menor natural",
+    color: "Amplio y dramático",
+    styleHint: "Frecuente en pop y música de cine",
+  },
+  bVII: {
+    origin: "Séptimo grado de la menor natural",
+    color: "Abierto, empuja sin sensible",
+    styleHint: "Típico en rock: bVI – bVII – i",
+  },
+  "vii°": {
+    origin: "Sensible de la menor armónica",
+    color: "Tensión aguda",
+    styleHint: "Habitual en música clásica",
+  },
+};
+
+const ROLE_FUNC: Record<Role, string> = {
+  T: "Tónica",
+  S: "Subdominante",
+  D: "Dominante",
+};
+
 // --------------------------------------------------
 // Explicación completa por grado sugerido
 // --------------------------------------------------
@@ -223,26 +282,25 @@ export const CHORD_INFO: Record<string, BriefExtraInfo> = {
 /**
  * Construye una explicación ampliada para un grado específico.
  * Si el grado no se encuentra en CHORD_INFO, devuelve un texto
- * genérico adecuado para la tonalidad mayor.
+ * genérico.
  */
-export function getFullExplanation(toDegree: string): FullExplanation {
-  const info = CHORD_INFO[toDegree];
+export function getFullExplanation(
+  toDegree: string,
+  scale: Scale = "major"
+): FullExplanation {
+  const triad = toTriad(toDegree);
+  const info = (scale === "minor" && MINOR_CHORD_INFO[triad]) || CHORD_INFO[triad];
+  const func = ROLE_FUNC[functionalRole(toDegree, scale)];
 
   if (!info) {
     return {
       origin: "Acorde dentro de la tonalidad",
-      func: "Función tonal básica",
+      func,
       movement: "Movimiento tonal estándar",
       color: "Color neutro",
       styleUsage: "Común en estilos Pop y Neo",
     };
   }
-
-  // Clasificación de función general a partir del grado
-  let func = "Tónica";
-  if (["ii", "IV", "iv"].includes(toDegree)) func = "Subdominante";
-  if (["V", "vii°", "V/ii", "V/V", "V/vi"].includes(toDegree)) func = "Dominante";
-  if (["bIII", "bVI", "bVII"].includes(toDegree)) func = "Modal";
 
   return {
     origin: info.origin,
@@ -283,7 +341,6 @@ export function getContextualExplanation(
  * para una sugerencia concreta:
  *
  * - short: explicación funcional breve basada en T/S/D y estilo.
- * - brief: información resumida del acorde (origen, color, estilo).
  * - full: explicación extendida para tooltips más largos.
  * - contextual: reservado para explicaciones dependientes del acorde anterior.
  */
@@ -291,15 +348,13 @@ export function getFullSuggestionExplanation(
   params: SuggestionExplanationParams
 ) {
   const short = getSuggestionExplanation(params);
-  const brief = CHORD_INFO[params.toDegree];
-  const full = getFullExplanation(params.toDegree);
+  const full = getFullExplanation(params.toDegree, params.scale);
   const contextual = getContextualExplanation(
     params.fromDegree,
   );
 
   return {
     short,
-    brief,
     full,
     contextual,
   };

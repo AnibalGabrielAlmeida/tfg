@@ -17,6 +17,7 @@
 // --------------------------------------------------
 
 import type { ChordBlock } from "../progression/types";
+import type { Scale } from "../theory/chord";
 import { migrateStore, CURRENT_VERSION } from "./migrator";
 
 const LS_KEY = "chordflow.presets.v1";
@@ -34,6 +35,7 @@ export type Preset = {
   updatedAt: number;
   bpm: number;
   key: string;
+  scale?: Scale; // ausente en presets anteriores al modo menor: mayor
   style: string;
   progression: ChordBlock[];
   version?: string;
@@ -153,6 +155,7 @@ export function duplicatePreset(id: string): Preset | null {
     title: `${base.title} (copia)`,
     bpm: base.bpm,
     key: base.key,
+    scale: base.scale,
     style: base.style,
     progression: JSON.parse(JSON.stringify(base.progression)),
     version: base.version ?? CURRENT_VERSION,
@@ -183,7 +186,7 @@ function toTFGShape(p: Preset) {
  * Permite, opcionalmente, conservar un id existente para operaciones
  * de actualización.
  */
-type PresetLike = Pick<Preset, "title" | "key" | "bpm" | "style" | "version"> & {
+type PresetLike = Pick<Preset, "title" | "key" | "scale" | "bpm" | "style" | "version"> & {
   id?: string;
   blocks?: ChordBlock[];
   progression?: ChordBlock[];
@@ -196,6 +199,7 @@ function fromTFGShape(
     title: p.title,
     bpm: p.bpm,
     key: p.key,
+    scale: p.scale,
     style: p.style,
     progression: p.blocks ?? p.progression ?? [],
     version: p.version ?? CURRENT_VERSION,

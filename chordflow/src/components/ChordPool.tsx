@@ -19,44 +19,35 @@ import React, { useState } from "react";
 import { THEORY_SETS } from "../modules/theory/theorySets";
 import {
   degreeToChordName,
-  isTonalKey as isValidTonalKey,
-  isRomanDegree as isValidRomanDegree,
-  type TonalKey,
-  type RomanDegree,
-} from "../modules/theory/roman2";
+  formatDegree,
+  withSeventh,
+  type Scale,
+} from "../modules/theory/chord";
 import { getFullExplanation } from "../modules/recommendation/explanations";
-import { functionalRoleMajor } from "../modules/theory/functions";
+import { functionalRole } from "../modules/theory/functions";
 
 type ChordPoolProps = {
   /** Tonalidad actual (ej.: "C", "G", "F#") */
   keyName: string;
+
+  /** Modo de la tonalidad: decide qué acordes ofrece el banco */
+  scale: Scale;
 
   /** Callback para insertar un nuevo grado en la progresión activa */
   onInsert: (degree: string) => void;
 };
 
 // --------------------------------------------------
-// Mapea grados romanos (I, ii, V/ii, bVII, etc.) a nombres de acorde
-// concretos usando el motor teórico (degreeToChordName).
-// Si el grado o la tonalidad no son válidos, se devuelve el grado tal cual.
-// --------------------------------------------------
-function getChordLabel(keyName: string, degree: string): string {
-  if (isValidTonalKey(keyName) && isValidRomanDegree(degree)) {
-    // Ejemplos: C + bVII → Bb, D + ii → Em, etc.
-    return degreeToChordName(keyName as TonalKey, degree as RomanDegree);
-  }
-
-  // Devolución directa cuando el grado no está contemplado en RomanDegree
-  return degree;
-}
-
-// --------------------------------------------------
 // UI principal
 // --------------------------------------------------
-const ChordPool: React.FC<ChordPoolProps> = ({ keyName, onInsert }) => {
+const ChordPool: React.FC<ChordPoolProps> = ({ keyName, scale, onInsert }) => {
   const [theory, setTheory] = useState("diatonic");
 
-  const selectedSet = THEORY_SETS.find((s) => s.id === theory)!;
+  const [sevenths, setSevenths] = useState(false);
+
+  const sets = THEORY_SETS[scale];
+  // Un conjunto puede no existir en el otro modo
+  const selectedSet = sets.find((s) => s.id === theory) ?? sets[0];
 
   return (
     <section className="panel chord-pool">
@@ -66,16 +57,25 @@ const ChordPool: React.FC<ChordPoolProps> = ({ keyName, onInsert }) => {
 
       {/* Selector del conjunto teórico actual */}
       <select
-        value={theory}
+        value={selectedSet.id}
         onChange={(e) => setTheory(e.target.value)}
         className="chord-pool-select"
       >
-        {THEORY_SETS.map((t) => (
+        {sets.map((t) => (
           <option key={t.id} value={t.id}>
             {t.label}
           </option>
         ))}
       </select>
+
+      <label className="chord-pool-sevenths">
+        <input
+          type="checkbox"
+          checked={sevenths}
+          onChange={(e) => setSevenths(e.target.checked)}
+        />{" "}
+        Con séptima
+      </label>
 
       {/* Grupos de acordes según el conjunto teórico elegido */}
       <div className="chord-pool-groups">
@@ -89,22 +89,15 @@ const ChordPool: React.FC<ChordPoolProps> = ({ keyName, onInsert }) => {
             {/* Chips individuales de acordes */}
             <div className="chord-pool-chips">
               {group.degrees.map((d) => {
-                const label = getChordLabel(keyName, d.degree);
-                const full = getFullExplanation(d.degree);
-
-                const rawRole = functionalRoleMajor(d.degree);
-                const role =
-                  rawRole === "T" || rawRole === "S" || rawRole === "D"
-                    ? rawRole
-                    : null;
+                const degree = sevenths ? withSeventh(d.degree, scale) : d.degree;
+                const full = getFullExplanation(degree, scale);
+                const role = functionalRole(degree, scale);
 
                 return (
                   <button
                     key={d.degree}
-                    className={`chip chord-pool-chip ${
-                      role ? `role-${role}` : ""
-                    }`}
-                    onClick={() => onInsert(d.degree)}
+                    className={`chip chord-pool-chip role-${role}`}
+                    onClick={() => onInsert(degree)}
                     title={
                       `${full.origin}\n` +
                       `${full.func}\n` +
@@ -113,9 +106,9 @@ const ChordPool: React.FC<ChordPoolProps> = ({ keyName, onInsert }) => {
                       `${full.styleUsage}`
                     }
                   >
-                    <strong>{label}</strong>{" "}
+                    <strong>{degreeToChordName(keyName, degree)}</strong>{" "}
                     <span style={{ fontSize: 11, opacity: 0.7 }}>
-                      ({d.degree})
+                      ({formatDegree(degree)})
                     </span>
                   </button>
                 );

@@ -124,6 +124,11 @@ export function useProgressionManager() {
     });
   }
 
+  /** Cambia el acorde de un bloque sin mover su lugar ni su duración. */
+  function updateBlockDegree(id: string, degree: string) {
+    setProgression((prev) => prev.map((b) => (b.id === id ? { ...b, degree } : b)));
+  }
+
   /**
    * Elimina un bloque de la progresión a partir de su identificador.
    */
@@ -187,6 +192,7 @@ export function useProgressionManager() {
     suggestionHistory,
     addBlock,
     updateBlockDuration,
+    updateBlockDegree,
     duplicateBlock,
     deleteBlock,
     handleReorder,

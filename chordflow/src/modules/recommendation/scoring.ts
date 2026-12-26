@@ -14,9 +14,6 @@
 // utilizada en componentes como SuggestionPanel.
 // --------------------------------------------------
 
-// El motor roman original de teoría se reemplazó por roman2
-// import { chordNotesFromDegree } from "../theory/roman";
-
 import { getBerkleeBoost } from "../theory/berklee";
 import { getVoiceLeadingCost } from "./heuristics";
 import {
@@ -26,12 +23,7 @@ import {
 } from "./markov";
 import type { Style } from "./markov";
 
-// Motor teórico actualizado (roman2)
-import {
-  romanToMidiTriad,
-  type TonalKey,
-  type RomanDegree,
-} from "../theory/roman2";
+import { romanToMidi, toTriad, type Scale } from "../theory/chord";
 
 export interface SuggestionScore {
   /** Grado sugerido (I, ii, V, bVII, etc.) */
@@ -56,6 +48,7 @@ export interface SuggestionScore {
  * Parámetros:
  * - style: estilo armónico ("Pop" | "Neo").
  * - key: tonalidad actual (C, G, D, F, etc.; mapeada a TonalKey).
+ * - scale: modo mayor (por defecto) o menor.
  * - currentDegree: grado actual de la progresión (I, ii, V, etc.).
  * - history: grados de la progresión en orden, para penalizar bucles y
  *   repeticiones. Si se omite, sólo se considera el grado actual.
@@ -66,6 +59,7 @@ export interface SuggestionScore {
 export function getScoredSuggestions(params: {
   style: Style;
   key: string;
+  scale?: Scale;
   currentDegree: string;
   history?: string[];
   alpha?: number;
@@ -74,33 +68,29 @@ export function getScoredSuggestions(params: {
   const {
     style,
     key,
-    currentDegree,
+    scale = "major",
     history,
     alpha = style === "Pop" ? 1 : 0,
     limit = 3,
   } = params;
 
+  // El motor razona sobre tríadas: séptimas e inversiones no cambian el paso
+  const currentDegree = toTriad(params.currentDegree);
+
   // 1) Obtener fila Markov mezclada según estilo y alpha, y penalizarla
   //    con el historial reciente de la progresión
-  const baseRow = getBlendedMarkovRow(style, currentDegree, alpha);
-  const row = applyPenalties(baseRow, history?.length ? history : [currentDegree]);
+  const baseRow = getBlendedMarkovRow(style, currentDegree, alpha, scale);
+  const row = applyPenalties(baseRow, history?.length ? history.map(toTriad) : [currentDegree]);
 
   const entries = Object.entries(row);
   if (!entries.length) return [];
 
-  // 2) Adaptar tonalidad y grado al motor teórico roman2
-  const tonalKey = key as TonalKey;
-  const currentDeg = currentDegree as RomanDegree;
-
-  // Notas del acorde actual (triada en MIDI) para voice leading
-  const fromNotes = romanToMidiTriad(tonalKey, currentDeg);
+  // 2) Notas del acorde actual (tríada en MIDI) para voice leading
+  const fromNotes = romanToMidi(key, currentDegree);
 
   // 3) Construir el score para cada candidato
   const scored: SuggestionScore[] = entries.map(([deg, weight]) => {
-    const targetDeg = deg as RomanDegree;
-
-    // Triada destino en MIDI usando el motor teórico PRO
-    const toNotes = romanToMidiTriad(tonalKey, targetDeg);
+    const toNotes = romanToMidi(key, deg);
 
     const berklee = getBerkleeBoost(currentDegree, deg);
     const vlCost = getVoiceLeadingCost(fromNotes, toNotes);

@@ -13,7 +13,7 @@
 // --------------------------------------------------
 
 // Estructura de un ítem guardado en la biblioteca local
-import type { RomanDegree } from "../theory/roman2";
+import type { RomanDegree } from "../theory/chord";
 
 export type LibraryItem = {
   id: string;
@@ -34,7 +34,7 @@ export type { RomanDegree };
 // Representa un bloque individual dentro de la progresión
 export type ChordBlock = {
   id: string;               // Identificador único para React y drag & drop
-  degree: RomanDegree;      // Grado armónico (I, ii, V, etc.)
+  degree: RomanDegree;      // Grado romano (I, V7/ii, I^1...), ver theory/chord.ts
   durationBeats: number;    // Duración en beats (4 equivale a un compás completo en 4/4)
 };
 

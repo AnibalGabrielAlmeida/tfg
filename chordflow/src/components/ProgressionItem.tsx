@@ -19,7 +19,13 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { ChordBlock } from "../modules/progression/types";
 import { getFullExplanation } from "../modules/recommendation/explanations";
-import { functionalRoleMajor } from "../modules/theory/functions";
+import {
+  degreeToChordName,
+  formatDegree,
+  getInversion,
+  withInversion,
+  type Scale,
+} from "../modules/theory/chord";
 
 export type ProgressionItemProps = {
   /** Bloque de acorde que se va a renderizar */
@@ -27,6 +33,13 @@ export type ProgressionItemProps = {
 
   /** Función tonal del bloque (Tónica, Subdominante o Dominante) */
   role: "T" | "S" | "D";
+
+  /** Tonalidad y modo, para nombrar el acorde */
+  keyName: string;
+  scale: Scale;
+
+  /** Callback para cambiar el acorde del bloque */
+  onChangeDegree: (id: string, degree: string) => void;
 
   /** Índice de compás dentro de la progresión (0-based) */
   barIndex: number;
@@ -56,6 +69,9 @@ const ProgressionItem = forwardRef<HTMLLIElement, ProgressionItemProps>(
     {
       block,
       role,
+      keyName,
+      scale,
+      onChangeDegree,
       barIndex,
       //beatInBar, actualmente no se muestra en la interfaz
       //onChangeDuration, reservado para futuras extensiones
@@ -73,8 +89,11 @@ const ProgressionItem = forwardRef<HTMLLIElement, ProgressionItemProps>(
       cursor: "grab",
     };
 
-    const full = getFullExplanation(block.degree);
-    const funcLabel = functionalRoleMajor(block.degree);
+    const full = getFullExplanation(block.degree, scale);
+    // Después de la última inversión se vuelve a la posición fundamental
+    const nextInversion =
+      withInversion(block.degree, getInversion(block.degree) + 1) ??
+      withInversion(block.degree, 0);
     const roleClass = `progression-role-${role}`; // T / S / D
     const activeClass = isActive ? "progression-item--active" : "";
     const roleText = ROLE_LABEL[role];
@@ -97,7 +116,7 @@ const ProgressionItem = forwardRef<HTMLLIElement, ProgressionItemProps>(
         className={`card progression-item ${roleClass} ${activeClass}`}
         style={style}
         title={
-          `${block.degree} (${funcLabel})\n` +
+          `${formatDegree(block.degree)} (${roleText})\n` +
           `${full.origin}\n` +
           `${full.color}\n` +
           `${full.styleUsage}`
@@ -107,7 +126,8 @@ const ProgressionItem = forwardRef<HTMLLIElement, ProgressionItemProps>(
         <div className="progression-item-main" {...attributes} {...listeners}>
           {/* Izquierda: grado, función y número de compás */}
           <div className="progression-chord">
-            <div className="progression-degree">{block.degree}</div>
+            <div className="progression-degree">{formatDegree(block.degree)}</div>
+            <div className="progression-name">{degreeToChordName(keyName, block.degree)}</div>
 
             <div className="progression-role">
               {roleText}
@@ -122,6 +142,16 @@ const ProgressionItem = forwardRef<HTMLLIElement, ProgressionItemProps>(
 
         {/* Acciones del bloque (no arrastrables) */}
         <div className="progression-actions">
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!nextInversion}
+            onClick={() => nextInversion && onChangeDegree(block.id, nextInversion)}
+            title="Cambiar la inversión"
+            aria-label={`Cambiar la inversión de ${formatDegree(block.degree)}`}
+          >
+            inv
+          </button>
           <button
             type="button"
             className="btn btn-sm btn-danger"

@@ -52,6 +52,8 @@ function normalizePreset(raw: unknown, forcedId?: string): Preset {
       ? input.bpm
       : 100;
 
+  const scale = input.scale === "minor" ? "minor" : "major";
+
   const style = String(input.style ?? "Pop");
 
   const createdAt =
@@ -76,6 +78,7 @@ function normalizePreset(raw: unknown, forcedId?: string): Preset {
     updatedAt,
     bpm,
     key,
+    scale,
     style,
     progression: blocks,
     version,
